@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
-	"github.com/mitchellh/mapstructure"
 	"github.com/nats-io/nuid"
 	"github.com/wundergraph/cosmo/router/pkg/profile/pyroscope"
 	"github.com/wundergraph/cosmo/router/pkg/routerconfig"
@@ -754,7 +753,7 @@ func (r *Router) initModules(ctx context.Context) error {
 
 		moduleConfig, ok := r.modulesConfig[string(moduleInfo.ID)]
 		if ok {
-			if err := mapstructure.Decode(moduleConfig, &moduleInstance); err != nil {
+			if err := decodeModuleConfig(moduleConfig, &moduleInstance); err != nil {
 				return fmt.Errorf("failed to decode module config from module %s: %w", moduleInfo.ID, err)
 			}
 		} else {
