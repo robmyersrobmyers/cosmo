@@ -9,6 +9,9 @@ package core
 type ModuleConfig struct {
 	PersistedOperations ModulePersistedOperationsConfig
 
+	// Security is an immutable snapshot of the router security configuration.
+	Security ModuleSecurityConfiguration
+
 	// ClientSchema returns the client schema of the active graph for the given feature flag.
 	// The empty name is the base graph. It returns nil for an unknown feature flag and before the
 	// first graph server is running, for example during Provision. To act on the schema at startup,
@@ -37,6 +40,7 @@ type ModuleSafelistConfig struct {
 // moduleContextConfig builds the ModuleConfig that every module receives in its ModuleContext.
 func (r *Router) moduleContextConfig() ModuleConfig {
 	return ModuleConfig{
+		Security: newModuleSecurityConfiguration(r.securityConfiguration),
 		PersistedOperations: ModulePersistedOperationsConfig{
 			Safelist: ModuleSafelistConfig{
 				Enabled: r.persistedOperationsConfig.Safelist.Enabled,
