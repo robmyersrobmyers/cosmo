@@ -363,13 +363,13 @@ func TestModuleClientSchema(t *testing.T) {
 			base := schema("")
 			require.NotNil(t, base)
 			require.NotEmpty(t, base.SDL())
-			require.NotEmpty(t, base.Digest)
+			require.NotEmpty(t, base.Digest())
 			require.NotContains(t, base.SDL(), "productCount")
 
 			ff := schema("myff")
 			require.NotNil(t, ff)
 			require.Contains(t, ff.SDL(), "productCount")
-			require.NotEqual(t, base.Digest, ff.Digest)
+			require.NotEqual(t, base.Digest(), ff.Digest())
 
 			require.Nil(t, schema("nonexistent"))
 		})
@@ -397,7 +397,7 @@ func TestModuleClientSchema(t *testing.T) {
 			schema := probe.moduleConfig().ClientSchema
 			before := schema("")
 			require.NotNil(t, before)
-			require.Equal(t, xEnv.RouterConfigVersionMain(), before.Revision)
+			require.Equal(t, xEnv.RouterConfigVersionMain(), before.Revision())
 
 			<-poller.ready
 			poller.initConfig.Version = "updated"
@@ -405,8 +405,8 @@ func TestModuleClientSchema(t *testing.T) {
 
 			after := schema("")
 			require.NotNil(t, after)
-			require.Equal(t, "updated", after.Revision)
-			require.Equal(t, before.Digest, after.Digest, "same SDL, same digest")
+			require.Equal(t, "updated", after.Revision())
+			require.Equal(t, before.Digest(), after.Digest(), "same SDL, same digest")
 			require.NotNil(t, schema("myff"), "feature flag schema survives the reload")
 		})
 	})

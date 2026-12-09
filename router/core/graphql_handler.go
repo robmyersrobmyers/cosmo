@@ -93,6 +93,7 @@ type HandlerOptions struct {
 
 	ApolloSubscriptionMultipartPrintBoundary bool
 	SSEServerWriteTimeout                    time.Duration
+	SubscriptionEventHandlers                []SubscriptionEventHandler
 	HeaderPropagation                        *HeaderPropagation
 
 	ResponseCache             caching.Cache
@@ -122,6 +123,7 @@ func NewGraphQLHandler(opts HandlerOptions) *GraphQLHandler {
 		engineLoaderHooks:                        opts.EngineLoaderHooks,
 		apolloSubscriptionMultipartPrintBoundary: opts.ApolloSubscriptionMultipartPrintBoundary,
 		sseServerWriteTimeout:                    opts.SSEServerWriteTimeout,
+		subscriptionEventHandlers:                opts.SubscriptionEventHandlers,
 		headerPropagation:                        opts.HeaderPropagation,
 		responseCacheStore:                       opts.ResponseCache,
 		responseCacheInvalidation:                opts.ResponseCacheInvalidation,
@@ -212,6 +214,7 @@ type GraphQLHandler struct {
 
 	apolloSubscriptionMultipartPrintBoundary bool
 	sseServerWriteTimeout                    time.Duration
+	subscriptionEventHandlers                []SubscriptionEventHandler
 }
 
 func (h *GraphQLHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -383,6 +386,8 @@ func (h *GraphQLHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			}
 			return
 		}
+
+		writer = wrapSubscriptionEventWriter(h.subscriptionEventHandlers, resolveCtx.Context(), reqCtx, writer)
 
 		if !resolveCtx.ExecutionOptions.SkipLoader {
 			h.engineStats.ConnectionsInc()

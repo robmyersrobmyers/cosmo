@@ -30,7 +30,7 @@ func (m *schemaHookModule) Module() core.ModuleInfo {
 func (m *schemaHookModule) OnClientSchema(featureFlag string, schema *core.SchemaSnapshot) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	m.calls = append(m.calls, schemaHookCall{featureFlag, schema.Revision, schema.SDL()})
+	m.calls = append(m.calls, schemaHookCall{featureFlag, schema.Revision(), schema.SDL()})
 	return nil
 }
 

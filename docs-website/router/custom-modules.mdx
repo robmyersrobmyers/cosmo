@@ -573,6 +573,29 @@ func (m *MyModule) OnClientSchema(featureFlag string, schema *core.SchemaSnapsho
 
 The router calls `OnClientSchema` for the base graph and each feature flag graph when it starts, and again for every graph a config reload rebuilds. Graphs a reload reuses unchanged are not reported again. The call happens before the new graph serves traffic, so use the `schema` argument rather than `ctx.Config.ClientSchema`. If the handler returns an error, the router does not start, or on a reload it rejects the new config and keeps serving the previous one. The handler runs on the startup or reload goroutine, so keep it fast.
 
+### Check Subscription Events
+
+Implement `core.SubscriptionEventHandler` to check each event of each subscriber right before the router writes it to the client. This is useful for per-subscriber authorization of event data.
+
+```go
+func (m *MyModule) OnSubscriptionEvent(ctx core.SubscriptionEventHandlerContext) error {
+    ev := ctx.Event() // Sequence, Size, Terminal: safe to log, no payload
+    if !m.allowed(ctx.Authentication(), ctx.Operation().Name(), ctx.Response()) {
+        return core.DenySubscriptionEvent("subject may not see this event") // the reason is logged, never sent
+    }
+    return nil
+}
+```
+
+- **Where it applies.** GraphQL subscriptions over HTTP: SSE GET, SSE POST and multipart. WebSockets are not affected.
+- **What it receives.** The subscriber's request, the operation (name, type, hash, and so on), the authentication captured when the subscription started, and the final GraphQL response envelope (`data`, `errors`, `extensions`) before SSE or multipart framing. `ctx.Context()` is canceled when the client disconnects.
+- **One envelope per call.** The handler runs once per subscriber and per event, and sees exactly one envelope. Batching doesn't apply to subscriptions. If the engine ends the subscription with a fatal error payload, the handler sees it too, with `Event().Terminal` set.
+- **Deny or fail.** Return `nil` to deliver the event. Return `core.DenySubscriptionEvent(reason)` to deny it, or any other error to fail. Either way, the event is not delivered, the client gets a fixed error response (`Subscription event not permitted` or `Subscription terminated`) without the event or the reason, and only that subscriber is closed. A panic or exceeding the 5 second time limit counts as a failure.
+- **Ordering.** The handler runs after the engine resolves the event, after the `StreamReceiveEventHandler` and `StreamBeforeEventsDispatchHandler` hooks, and before SSE framing is written. With several handlers, they run in module priority order, and the first denial or error stops the rest. Heartbeats and the `complete` event don't call the handler.
+- **Backpressure.** The handler runs on the goroutine that serves that subscriber, so a slow handler delays only that subscriber's events. Keep it fast.
+- **Reconnects.** A denial closes the stream. A client that reconnects, for example a browser `EventSource`, starts a new subscription, and the handler checks its events again from sequence 1.
+- **Subject identity.** `ctx.Authentication()` is captured when the subscription starts. It isn't refreshed if the token expires while the subscription is open.
+
 ## Migrations
 
 ### From pre-0.278.0 to 0.278.0+: Request Deduplication

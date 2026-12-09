@@ -108,6 +108,9 @@ type (
 		connector               *grpcconnector.Connector
 		circuitBreakerManager   *circuit.Manager
 		headerPropagation       *HeaderPropagation
+
+		// subscriptionEventHandlers are the modules that check each subscription event.
+		subscriptionEventHandlers []SubscriptionEventHandler
 	}
 )
 
@@ -227,6 +230,7 @@ func newGraphServer(routerCtx context.Context, r *Router, response *routerconfig
 		storageProviders:  &r.storageProviders,
 		headerPropagation: r.headerPropagation,
 	}
+	s.subscriptionEventHandlers = collectSubscriptionEventHandlers(r.modules)
 
 	defer func() {
 		if resErr == nil {
@@ -1654,6 +1658,7 @@ func (s *graphServer) buildGraphMux(
 		EngineLoaderHooks:               loaderHooks,
 		HeaderPropagation:               s.headerPropagation,
 		SSEServerWriteTimeout:           s.engineExecutionConfiguration.SSEServerWriteTimeout,
+		SubscriptionEventHandlers:       s.subscriptionEventHandlers,
 	}
 
 	if s.responseCache != nil {
