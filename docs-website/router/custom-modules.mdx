@@ -124,6 +124,8 @@ c.Name() // MyOperation
 c.Type() // Query
 c.OperationHash() // 81671788718
 c.Content() // normalized content: query MyOperation { ... }
+c.Variables() // variables keyed by the names the client sent
+c.NormalizedVariables() // variables keyed by the names Content() uses
 c.RawContent() // the query as the client sent it, or the stored body of a persisted operation
 c.PersistedID() // persisted operation ID, empty if the request supplied none
 c.IsPersisted() // true if the router resolved the operation as a persisted operation
@@ -132,6 +134,14 @@ c.IsPersisted() // true if the router resolved the operation as a persisted oper
 `IsPersisted` is `true` for operations the router found in the persisted operation store and, when automatic persisted queries (APQ) are enabled, for operations a client registered itself. To check that an operation is approved, look `PersistedID` up in the [persisted operation manifest](#persisted-operation-manifest).
 
 When `persisted_operations.safelist` or `persisted_operations.log_unknown` is enabled, the router also sets `PersistedID` to the computed SHA-256 for requests that send a plain query. Use `IsPersisted` to tell these apart from persisted operations.
+
+Normalization renames variables. For example, the client's `$value`, `$a` and `$b` can become `$a`, `$b` and `$c` in `Content()`. `Variables()` keeps the names the client sent, so a name can refer to different variables in `Variables()` and `Content()`. Read variables with `NormalizedVariables()` when you evaluate them against `Content()`.
+
+- `NormalizedVariables()` holds exactly the variables that `Content()` declares.
+- Variables that normalization resolves, such as the ones used by `@include` and `@skip`, are not part of it.
+- It includes values that the router extracted from inline arguments and the default values of variables the request did not send.
+- The result is a copy built on first use. Changing it does not change what the router executes.
+- It returns `nil` for an operation without variables.
 
 ### Access sha256Hash
 

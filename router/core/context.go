@@ -622,7 +622,9 @@ type OperationContext interface {
 	Hash() uint64
 	// Content is the normalized content of the operation
 	Content() string
-	// Variables is the variables of the operation
+	// Variables is the variables of the operation, keyed by the names the request used.
+	// After normalization the names in Content() can differ, so use NormalizedVariables to read
+	// the variables of Content().
 	Variables() *astjson.Value
 	// ClientInfo returns information about the client that initiated this operation
 	ClientInfo() ClientInfo
@@ -659,6 +661,13 @@ type OperationContext interface {
 	// also reports true. To check that an operation is approved, look PersistedID up in the
 	// manifest returned by ModuleContext.Config.PersistedOperations.Manifest.
 	IsPersisted() bool
+
+	// NormalizedVariables returns the variables keyed by the variable names that Content() uses.
+	// Normalization renames variables, so for example the original $value can be $a in Content(),
+	// while Variables() still uses value. NormalizedVariables returns a copy that is built on the
+	// first call. Changing it doesn't affect execution. It returns nil before the router has
+	// normalized the operation, and for an operation without variables.
+	NormalizedVariables() *astjson.Value
 }
 
 var _ OperationContext = (*operationContext)(nil)
@@ -703,6 +712,10 @@ type operationContext struct {
 	inlineArguments  []string
 	persistedID      string
 	isPersisted      bool
+
+	// normalizedVariables is built on the first call to NormalizedVariables.
+	normalizedVariables normalizedVariablesMemo
+
 	// Hash on the original operation
 	sha256Hash string
 	protocol   OperationProtocol
